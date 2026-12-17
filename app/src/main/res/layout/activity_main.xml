@@ -6,6 +6,7 @@
     android:background="@drawable/bg_daylight_canvas">
 
     <ScrollView
+        android:id="@+id/mainScrollContent"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:clipToPadding="false"
@@ -76,7 +77,7 @@
                 <com.tuananh.peatsair.ui.AirPod3DShowcaseView
                     android:id="@+id/heroShowcase"
                     android:layout_width="match_parent"
-                    android:layout_height="170dp" />
+                    android:layout_height="204dp" />
 
                 <!-- 3-Column Battery Readout -->
                 <LinearLayout

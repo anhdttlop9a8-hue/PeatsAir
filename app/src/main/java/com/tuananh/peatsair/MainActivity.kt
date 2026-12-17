@@ -38,6 +38,8 @@ class MainActivity : AppCompatActivity() {
     private var previewPopup: AirPodsLiquidPopup? = null
 
     private var heroYaw = 0f
+    private var heroPitch = 0.22f
+    private var heroDragging = false
     private var heroShimmer = 0f
     private var lastHeroNs = 0L
     private var heroAnimating = false
@@ -66,9 +68,12 @@ class MainActivity : AppCompatActivity() {
             if (!heroAnimating) return
             val dt = if (lastHeroNs == 0L) 1f / 60f else ((frameTimeNanos - lastHeroNs) / 1_000_000_000f).coerceIn(0.002f, 0.04f)
             lastHeroNs = frameTimeNanos
-            heroYaw = (heroYaw + dt * 0.48f) % (Math.PI.toFloat() * 2f)
-            heroShimmer = (heroShimmer + dt * 1.1f) % (Math.PI.toFloat() * 2f)
-            binding.heroShowcase.applyPhysicsFrame(96f, 1f, heroYaw, heroShimmer)
+            if (!heroDragging) {
+                heroYaw = (heroYaw + dt * 0.48f) % (Math.PI.toFloat() * 2f)
+                heroPitch += (0.22f - heroPitch) * (dt * 4f).coerceIn(0f, 1f)
+            }
+            heroShimmer = (heroShimmer + dt * 1.15f) % (Math.PI.toFloat() * 2f)
+            binding.heroShowcase.applyPhysicsFrame(96f, 1f, heroYaw, heroPitch, heroShimmer)
             Choreographer.getInstance().postFrameCallback(this)
         }
     }
@@ -210,18 +215,30 @@ class MainActivity : AppCompatActivity() {
             binding.btnBeepRight, binding.btnRefreshPoll
         ).forEach { SpringTouch.attach(it) }
 
-        // Instant AirPods Popup Preview (uses system overlay if granted, else in-app Liquid overlay!)
+        // Interactive 3D spin on Hero Showcase
+        binding.heroShowcase.onSpinDrag = { dyaw, dpitch, dragging ->
+            heroDragging = dragging
+            heroYaw = (heroYaw + dyaw) % (Math.PI.toFloat() * 2f)
+            heroPitch = (heroPitch + dpitch).coerceIn(-0.20f, 0.56f)
+        }
+
+        // Instant AirPods Popup Preview (real-time RenderEffect blur in-app or FLAG_BLUR_BEHIND system overlay)
         binding.btnPreviewPopup.setOnClickListener {
             val canOverlay = Build.VERSION.SDK_INT < 23 || Settings.canDrawOverlays(this)
-            if (canOverlay) {
-                val svc = PeatsMonitorService.instance
-                if (svc != null) {
-                    svc.popup.show(statusHint = null, fallbackContainer = null, demoIfDisconnected = true)
-                } else {
-                    previewPopup?.show(statusHint = null, fallbackContainer = binding.rootOverlayHost, demoIfDisconnected = true)
-                }
+            if (canOverlay && PeatsMonitorService.instance != null) {
+                PeatsMonitorService.instance?.popup?.show(
+                    statusHint = null,
+                    fallbackContainer = null,
+                    backgroundBlurView = null,
+                    demoIfDisconnected = true
+                )
             } else {
-                previewPopup?.show(statusHint = null, fallbackContainer = binding.rootOverlayHost, demoIfDisconnected = true)
+                previewPopup?.show(
+                    statusHint = null,
+                    fallbackContainer = binding.rootOverlayHost,
+                    backgroundBlurView = binding.mainScrollContent,
+                    demoIfDisconnected = true
+                )
             }
         }
 

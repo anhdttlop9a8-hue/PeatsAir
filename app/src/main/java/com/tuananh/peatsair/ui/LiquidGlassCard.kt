@@ -16,8 +16,8 @@ import android.view.View
 import android.widget.LinearLayout
 
 /**
- * Apple iOS 26 Daylight Liquid Glass surface with AGSL specular refraction rim (API 33+)
- * and hardware-acceleration guard (zero software-canvas RuntimeShader crashes).
+ * Apple iOS 26 Peak Liquid Glass surface with AGSL optical bevel, Fresnel rim,
+ * and subtle travelling prismatic Cauchy dispersion wave (API 33+).
  */
 class LiquidGlassCard @JvmOverloads constructor(
     context: Context,
@@ -31,10 +31,16 @@ class LiquidGlassCard @JvmOverloads constructor(
             invalidate()
         }
 
-    var darkPopupStyle: Boolean = false
+    var popupHeroStyle: Boolean = false
         set(value) {
             field = value
             invalidate()
+        }
+
+    var shimmerPhase: Float = 0f
+        set(value) {
+            field = value
+            if (popupHeroStyle) invalidate()
         }
 
     private val density = resources.displayMetrics.density
@@ -44,7 +50,7 @@ class LiquidGlassCard @JvmOverloads constructor(
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
-        strokeWidth = 1.15f * density
+        strokeWidth = 1.25f * density
     }
     private val shaderPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private var agslShader: RuntimeShader? = null
@@ -96,21 +102,22 @@ class LiquidGlassCard @JvmOverloads constructor(
             sh.setFloatUniform("uRadius", r)
             sh.setFloatUniform("uTouch", touchX * w, touchY * h)
             sh.setFloatUniform("uPress", pressEnergy)
-            sh.setFloatUniform("uDark", if (darkPopupStyle) 1f else 0f)
+            sh.setFloatUniform("uPopup", if (popupHeroStyle) 1f else 0f)
+            sh.setFloatUniform("uPhase", shimmerPhase)
             shaderPaint.shader = sh
             canvas.drawRoundRect(rect, r, r, shaderPaint)
         } else {
             fillPaint.shader = LinearGradient(
                 0f, 0f, 0f, h,
-                if (darkPopupStyle) Color.argb(242, 250, 252, 255) else Color.argb(218, 255, 255, 255),
-                if (darkPopupStyle) Color.argb(232, 236, 241, 249) else Color.argb(182, 242, 247, 255),
+                if (popupHeroStyle) Color.argb(246, 252, 253, 255) else Color.argb(222, 255, 255, 255),
+                if (popupHeroStyle) Color.argb(236, 236, 242, 251) else Color.argb(188, 241, 246, 255),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rect, r, r, fillPaint)
             strokePaint.shader = LinearGradient(
                 0f, 0f, 0f, h,
-                Color.argb(245, 255, 255, 255),
-                Color.argb(46, 15, 23, 42),
+                Color.argb(250, 255, 255, 255),
+                Color.argb(44, 15, 23, 42),
                 Shader.TileMode.CLAMP
             )
             canvas.drawRoundRect(rect, r, r, strokePaint)
@@ -134,7 +141,8 @@ class LiquidGlassCard @JvmOverloads constructor(
             uniform float uRadius;
             uniform float2 uTouch;
             uniform float uPress;
-            uniform float uDark;
+            uniform float uPopup;
+            uniform float uPhase;
 
             float sdRoundBox(float2 p, float2 b, float r) {
                 float2 q = abs(p) - b + float2(r);
@@ -145,38 +153,50 @@ class LiquidGlassCard @JvmOverloads constructor(
                 float2 center = uSize * 0.5;
                 float2 p = fragCoord - center;
                 float d = sdRoundBox(p, center, uRadius);
-                if (d > 0.5) return half4(0.0);
+                if (d > 0.75) return half4(0.0);
 
                 float2 uv = fragCoord / max(uSize, float2(1.0));
 
-                // Daylight frosted porcelain glass gradient (AirPods iOS 26 card aesthetic)
-                float3 topCol = mix(float3(0.99, 0.995, 1.0), float3(0.98, 0.988, 1.0), uDark);
-                float3 botCol = mix(float3(0.93, 0.955, 0.99), float3(0.91, 0.935, 0.975), uDark);
+                // Pure Apple iOS 26 ceramic porcelain frosted glass body
+                float3 topCol = mix(float3(0.992, 0.996, 1.0), float3(0.985, 0.991, 1.0), uPopup);
+                float3 botCol = mix(float3(0.935, 0.956, 0.988), float3(0.915, 0.940, 0.978), uPopup);
                 float3 base = mix(topCol, botCol, smoothstep(0.0, 1.0, uv.y));
 
-                // Edge Fresnel + subtle Cauchy rainbow dispersion near curved glass bevel
-                float rim = smoothstep(-22.0, -1.0, d);
-                float crispEdge = smoothstep(-3.0, -0.4, d);
-                float topGlow = smoothstep(0.35, 0.0, uv.y) * 0.14;
+                // Soft studio top-dome ambient reflection
+                float topHalo = exp(-uv.y * 4.2) * (0.10 + 0.05 * uPopup);
 
+                // Optical Fresnel edge & travelling rainbow Cauchy dispersion on rim
+                float rimWide = smoothstep(-26.0, -1.0, d);
+                float rimHairline = smoothstep(-2.8, -0.35, d);
                 float angle = atan(p.y, p.x);
+
                 float3 prism = float3(
-                    0.5 + 0.5 * sin(angle * 2.0 + 0.0),
-                    0.5 + 0.5 * sin(angle * 2.0 + 2.09),
-                    0.5 + 0.5 * sin(angle * 2.0 + 4.18)
+                    0.5 + 0.5 * sin(angle * 2.0 + uPhase),
+                    0.5 + 0.5 * sin(angle * 2.0 + uPhase + 2.094),
+                    0.5 + 0.5 * sin(angle * 2.0 + uPhase + 4.188)
                 );
 
-                // Interactive radial caustic highlight under touch
+                // Travelling diagonal glass sheen when popup opens
+                float sheenPos = sin(uPhase * 0.65) * 0.5 + 0.5;
+                float diag = (uv.x * 0.65 + uv.y * 0.35) - sheenPos;
+                float sheen = exp(-diag * diag * 38.0) * uPopup * 0.045;
+
+                // Interactive radial caustic highlight under finger
                 float distTouch = length(fragCoord - uTouch);
-                float caustic = exp(-distTouch * 0.012) * uPress * 0.16;
+                float caustic = exp(-distTouch * 0.011) * uPress * 0.14;
+
+                // Subtle bottom ambient shadow inside bevel for physical 3D glass thickness
+                float botShade = smoothstep(0.75, 1.0, uv.y) * rimWide * 0.045;
 
                 float3 col = base
-                    + float3(1.0) * topGlow
-                    + prism * rim * (0.045 + uPress * 0.055)
-                    + float3(1.0) * crispEdge * 0.35
-                    + float3(0.85, 0.93, 1.0) * caustic;
+                    + float3(1.0) * (topHalo + sheen)
+                    + prism * rimWide * (0.04 + 0.045 * uPopup + 0.05 * uPress)
+                    + float3(1.0) * rimHairline * (0.38 + 0.12 * uPopup)
+                    + float3(0.84, 0.93, 1.0) * caustic
+                    - float3(0.18, 0.24, 0.35) * botShade;
 
-                float alpha = mix(0.84, 0.94, uDark) * (1.0 - smoothstep(-1.0, 0.5, d));
+                float edgeAA = 1.0 - smoothstep(-0.85, 0.55, d);
+                float alpha = mix(0.85, 0.935, uPopup) * edgeAA;
                 return half4(clamp(col, 0.0, 1.0), alpha);
             }
         """
@@ -188,10 +208,10 @@ object SpringTouch {
         view.setOnTouchListener { v, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
-                    v.animate().scaleX(0.95f).scaleY(0.95f).setDuration(90L).start()
+                    v.animate().scaleX(0.94f).scaleY(0.94f).setDuration(85L).start()
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                    v.animate().scaleX(1f).scaleY(1f).setDuration(180L).start()
+                    v.animate().scaleX(1f).scaleY(1f).setDuration(190L).start()
                 }
             }
             false

@@ -7,7 +7,6 @@ package com.tuananh.peatsair.core
  */
 object RustCore {
 
-    // Verified SoundPEATS C30 protocol action codes (matching rust_core/src/protocol.rs)
     const val ACT_GET_LEFT_BATTERY = 1
     const val ACT_GET_RIGHT_BATTERY = 2
     const val ACT_GET_BOX_BATTERY = 3
@@ -65,7 +64,9 @@ object RustCore {
     @JvmStatic external fun nativeComputeDynamicLoudnessEq(volumePct: Float, baseGains: FloatArray): FloatArray
     @JvmStatic external fun nativeResetRssiFilter()
     @JvmStatic external fun nativeFilterRssi(rawRssi: Float, txPower: Float): FloatArray
-    @JvmStatic external fun nativePopupTriggerOpen()
+    @JvmStatic external fun nativePopupTriggerOpen(ancTabIndex: Float)
     @JvmStatic external fun nativePopupTriggerDismiss()
+    @JvmStatic external fun nativePopupSetAncTab(ancTabIndex: Float)
+    @JvmStatic external fun nativePopupSpinDrag(deltaYaw: Float, deltaPitch: Float, dragging: Boolean)
     @JvmStatic external fun nativePopupStepFrame(dtSec: Float): FloatArray
 }

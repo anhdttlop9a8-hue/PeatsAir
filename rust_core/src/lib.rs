@@ -150,9 +150,10 @@ pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativeFilterRssi(
 pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupTriggerOpen(
     _env: JniEnv,
     _cls: JClass,
+    anc_tab_index: f32,
 ) {
     if let Ok(mut guard) = POPUP_PHYS.lock() {
-        guard.trigger_open();
+        guard.trigger_open(anc_tab_index);
     }
 }
 
@@ -167,6 +168,30 @@ pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupTriggerDism
 }
 
 #[no_mangle]
+pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupSetAncTab(
+    _env: JniEnv,
+    _cls: JClass,
+    anc_tab_index: f32,
+) {
+    if let Ok(mut guard) = POPUP_PHYS.lock() {
+        guard.set_anc_tab(anc_tab_index);
+    }
+}
+
+#[no_mangle]
+pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupSpinDrag(
+    _env: JniEnv,
+    _cls: JClass,
+    delta_yaw: f32,
+    delta_pitch: f32,
+    dragging: u8,
+) {
+    if let Ok(mut guard) = POPUP_PHYS.lock() {
+        guard.apply_spin_drag(delta_yaw, delta_pitch, dragging != 0);
+    }
+}
+
+#[no_mangle]
 pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupStepFrame(
     env: JniEnv,
     _cls: JClass,
@@ -175,7 +200,7 @@ pub extern "C" fn Java_com_tuananh_peatsair_core_RustCore_nativePopupStepFrame(
     let state = if let Ok(mut guard) = POPUP_PHYS.lock() {
         guard.step_frame(dt_sec)
     } else {
-        [1.0, 1.0, 96.0, 1.0, 0.0, 0.0, 0.0]
+        [1.0, 1.0, 96.0, 1.0, 0.0, 0.22, 0.0, 1.0, 0.0, 0.0]
     };
     unsafe { to_jfloat_array(env, &state) }
 }
@@ -245,12 +270,13 @@ mod tests {
         assert_eq!(high[0], 0.0);
 
         let mut p = AirPopupPhysics::new();
-        p.trigger_open();
-        let mut s = [0.0f32; 7];
+        p.trigger_open(0.0);
+        let mut s = [0.0f32; 10];
         for _ in 0..90 {
             s = p.step_frame(1.0 / 120.0);
         }
         assert!(s[0] > 0.95);
         assert!(s[2] > 80.0);
+        assert!(s[7] > 0.70);
     }
 }
