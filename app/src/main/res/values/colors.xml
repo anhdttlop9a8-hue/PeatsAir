@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="bg_daylight">#EEF3FA</color>
+    <color name="text_primary">#0F172A</color>
+    <color name="text_secondary">#5B6678</color>
+    <color name="text_muted">#8A94A6</color>
+    <color name="ios_blue">#007AFF</color>
+    <color name="ios_green">#34C759</color>
+    <color name="ios_violet">#AF52DE</color>
+    <color name="ios_amber">#FF9500</color>
+    <color name="ios_rose">#FF3B30</color>
+</resources>
